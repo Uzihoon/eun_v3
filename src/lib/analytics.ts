@@ -1,5 +1,4 @@
 /** Only predefined operational data may leave EUN through this module. */
-export type AnalyticsConsent = 'granted' | 'denied';
 type Source = 'sample' | 'files';
 interface ActivityEvents {
   login: { method: 'password' };
@@ -16,14 +15,11 @@ interface ActivityEvents {
   conversion_completed: { operation_count: number };
 }
 type Params = Record<string, string | number | boolean | null>;
-type GoogleWindow = Window & { dataLayer?: IArguments[]; gtag?: (...args: unknown[]) => void; [key: `ga-disable-${string}`]: boolean };
+type GoogleWindow = Window & { dataLayer?: IArguments[]; gtag?: (...args: unknown[]) => void };
 const browser = (typeof window === 'undefined' ? {} : window) as GoogleWindow;
 const measurementId = (import.meta.env.VITE_GA4_MEASUREMENT_ID ?? '').trim();
 export const analyticsAvailable = import.meta.env.PROD && import.meta.env.VITE_DEPLOY_ENV === 'production'
   && /^G-[A-Z0-9]+$/.test(measurementId) && !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-const consentKey = 'eun.analytics-consent.v1';
-const listeners = new Set<() => void>();
-let consent: AnalyticsConsent = readConsent();
 let configured = false;
 let userId: string | null = null;
 let page = 'login';
@@ -40,20 +36,11 @@ const allowed: Record<keyof ActivityEvents, Record<string, readonly string[] | '
   result_saved: { method: ['manual', 'automatic'] },
   storage_preference_changed: { enabled: 'boolean' }, conversion_completed: { operation_count: 'number' },
 };
-function readConsent(): AnalyticsConsent {
-  // Keep the existing storage key so a previously saved opt-out still applies.
-  try { return localStorage.getItem(consentKey) === 'denied' ? 'denied' : 'granted'; }
-  catch { return 'granted'; }
-}
-export const getAnalyticsConsent = () => consent;
-export const subscribeAnalyticsConsent = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const isActive = () => analyticsAvailable && consent === 'granted';
 const pageContext = (): Params => ({ page_location: `${location.origin}/#/${page}`, page_title: `EUN · ${titles[page]}`, page_referrer: '', user_id: userId });
 function command(...args: unknown[]) { try { browser.gtag?.(...args); } catch { /* Analytics never blocks research work. */ } }
 const deniedAds = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
 function initialize() {
-  if (!isActive()) return;
-  browser[`ga-disable-${measurementId}`] = false;
+  if (!analyticsAvailable) return;
   if (!configured) {
     browser.dataLayer ??= [];
     browser.gtag = function () { browser.dataLayer!.push(arguments); };
@@ -70,45 +57,16 @@ function initialize() {
     script.referrerPolicy = 'no-referrer';
     document.head.appendChild(script);
     configured = true;
-  } else command('consent', 'update', { ...deniedAds, analytics_storage: 'granted' });
+  }
   sendPage();
 }
-function clearCookies() {
-  try {
-    for (const item of document.cookie.split(';')) {
-      const name = item.split('=')[0].trim();
-      if (name !== '_ga' && !name.startsWith('_ga_')) continue;
-      const expired = `${name}=; Max-Age=0; path=/`;
-      document.cookie = expired;
-      document.cookie = `${expired}; domain=${location.hostname}`;
-      document.cookie = `${expired}; domain=.${location.hostname}`;
-    }
-  } catch { /* Cookies may be unavailable in restricted browsers. */ }
-}
-function applyConsent() {
-  if (isActive()) initialize();
-  else {
-    if (analyticsAvailable) browser[`ga-disable-${measurementId}`] = true;
-    if (configured) { command('consent', 'update', { ...deniedAds, analytics_storage: 'denied' }); command('set', { user_id: null }); }
-    lastPage = '';
-    clearCookies();
-  }
-  listeners.forEach(listener => listener());
-}
-export function setAnalyticsConsent(value: AnalyticsConsent) {
-  consent = value;
-  try { localStorage.setItem(consentKey, value); } catch { /* Retain the choice for this session. */ }
-  applyConsent();
-}
 export function startAnalytics() {
-  const sync = (event: StorageEvent) => { if (event.key === consentKey || event.key === null) { consent = readConsent(); applyConsent(); } };
-  window.addEventListener('storage', sync);
-  applyConsent();
-  return () => window.removeEventListener('storage', sync);
+  // Analytics is automatic; legacy localStorage preferences are no longer read.
+  initialize();
 }
 export function setAnalyticsUser(uid: string | null) {
   userId = uid && /^[A-Za-z0-9_-]{1,128}$/.test(uid) ? uid : null;
-  if (isActive() && configured) command('set', { user_id: userId });
+  if (analyticsAvailable && configured) command('set', { user_id: userId });
 }
 export function trackPage(path: string) {
   const category = path.replace(/^#?\/?/, '').split(/[/?#]/)[0] || 'analysis';
@@ -116,7 +74,7 @@ export function trackPage(path: string) {
   sendPage();
 }
 function sendPage() {
-  if (!isActive() || !configured) return;
+  if (!analyticsAvailable || !configured) return;
   const context = pageContext();
   command('set', context);
   const key = `${page}:${userId ?? ''}`;
@@ -125,7 +83,7 @@ function sendPage() {
   command('event', 'page_view', { ...context, send_to: measurementId });
 }
 export function trackActivity<K extends keyof ActivityEvents>(name: K, properties: ActivityEvents[K]) {
-  if (!isActive() || !configured || !Object.hasOwn(allowed, name)) return;
+  if (!analyticsAvailable || !configured || !Object.hasOwn(allowed, name)) return;
   const safe: Params = {};
   for (const [key, rule] of Object.entries(allowed[name])) {
     const value = (properties as Record<string, unknown>)[key];

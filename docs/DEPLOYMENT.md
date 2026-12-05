@@ -31,7 +31,7 @@ Link a standard GA4 property to the Firebase project and create a Web data strea
 - Leave Google Signals, advertising features, and optional data sharing off. Do not link advertising products or BigQuery.
 - Use the user's reporting timezone, `America/Vancouver`.
 - The deployed property is named **EUN V3**, uses the **User behavior** reports snapshot, and disallows ads personalization in all regions. Google Signals and user-provided data collection are off.
-- The app loads the Google tag only after the user chooses **Allow analytics**. Declining still permits all EUN features. Preferences can be changed from **Privacy & analytics** or **Settings → Usage analytics**.
+- Production usage analytics starts automatically. There is no consent prompt, privacy button, or analytics section in Settings. Previously saved browser opt-outs still prevent the Google tag from loading. If browser storage is unavailable, analytics starts by default.
 - Signed-in events use the Firebase UID, not an email or name. EUN sends category-only page locations, without report IDs or query strings. It excludes sequencing files, reference sequences, report names, scientific results, and raw error messages.
 - The analytics cookie is limited to the deployment hostname. Withdrawal disables collection and removes those cookies. It does not erase events already collected.
 - Local development and preview deployments do not collect analytics.
@@ -52,7 +52,7 @@ Link a standard GA4 property to the Firebase project and create a Web data strea
 | `storage_preference_changed` | On/off |
 | `conversion_completed` | Number of conversion operations |
 
-Reports appear in GA4 **Realtime** first; standard reports may take 24–48 hours. Country/city are approximate. Declined consent, blockers, and network failures can make usage counts incomplete. For user-level exploration, use GA4's User explorer and internal IDs; account emails stay in Firebase Authentication.
+Reports appear in GA4 **Realtime** first; standard reports may take 24–48 hours. Country/city are approximate. Opt-outs, blockers, and network failures can make usage counts incomplete. For user-level exploration, use GA4's User explorer and internal IDs; account emails stay in Firebase Authentication.
 
 ## Vercel
 
@@ -87,4 +87,4 @@ Vercel's `VERCEL_ENV` determines whether analytics can run. The build fails if a
 
 ## Release verification
 
-Check the deployment is Ready and its public URL serves the correct build. Verify production Firebase config, authorized domains, email/password login, and the absence of emulator endpoints. Test the sample, JSON round-trip, exports, local history, and consent controls. Confirm safe events appear in GA4 Realtime after consent, and no Google tag loads before consent. After changing Google tag settings, also check a report reload produces only the sanitized `/#/report` location and no automatic duplicate page view. Record observed results in `VERIFICATION.md`; distinguish HTTP/unit checks from real-browser checks.
+Check the deployment is Ready and its public URL serves the correct build. Verify production Firebase config, authorized domains, email/password login, and the absence of emulator endpoints. Test the sample, JSON round-trip, exports, and local history. Confirm analytics starts automatically without a prompt, floating privacy button, or Settings control; saved opt-outs must prevent Google tag loading after reload. After changing Google tag settings, also check a report reload produces only the sanitized `/#/report` location and no automatic duplicate page view. Record observed results in `VERIFICATION.md`; distinguish HTTP/unit checks from real-browser checks.

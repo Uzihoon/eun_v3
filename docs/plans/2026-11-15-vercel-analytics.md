@@ -1,5 +1,7 @@
 # Vercel deployment and activity analytics
 
+**December 5, 2026 update:** The owner requested automatic usage analytics with no consent prompt, privacy button, or analytics section in Settings. This supersedes the opt-in startup and analytics UI described in the original launch plan below. Previously saved opt-outs, payload filtering, and production-only collection remain in place.
+
 **Goal:** Deploy EUN on Vercel Hobby with Firebase Spark authentication and free GA4 activity reporting.
 
 **Approved direction:** Vercel + Firebase + GA4, as requested on November 15, 2026. Preserve browser-only scientific analysis and local result storage. No paid services, billing upgrades, cloud data storage, or custom domain purchases.

@@ -15,27 +15,60 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-it('loads no Google tag and records no events until consent is granted', async () => {
+it('starts analytics automatically for a new visitor without a consent action', async () => {
   const analytics = await import('../src/lib/analytics');
-  analytics.trackActivity('login', { method: 'password' });
   analytics.trackPage('/report/private-experiment?email=private@example.test');
-  expect(document.querySelector('script[data-eun-analytics]')).toBeNull();
-  expect(commands()).toEqual([]);
-  analytics.setAnalyticsConsent('denied');
-  expect(commands()).toEqual([]);
+  const stop = analytics.startAnalytics();
+  try {
+    analytics.trackActivity('login', { method: 'password' });
+    expect(document.querySelectorAll('script[data-eun-analytics]')).toHaveLength(1);
+    expect(events().map(event => event[1])).toEqual(['page_view', 'login']);
+    expect(events()[0][2]).toMatchObject({ page_location: 'https://eun-v3.vercel.app/#/report' });
+    expect(localStorage.getItem('eun.analytics-consent.v1')).toBeNull();
+  } finally { stop(); }
 });
 
-it('sends sanitized pages and allowed event parameters after opt-in', async () => {
+it('preserves an existing opt-out when the app starts', async () => {
+  localStorage.setItem('eun.analytics-consent.v1', 'denied');
+  const analytics = await import('../src/lib/analytics');
+  const stop = analytics.startAnalytics();
+  try {
+    analytics.trackActivity('login', { method: 'password' });
+    analytics.trackPage('/analysis');
+    expect(analytics.getAnalyticsConsent()).toBe('denied');
+    expect(document.querySelector('script[data-eun-analytics]')).toBeNull();
+    expect(commands()).toEqual([]);
+    expect(localStorage.getItem('eun.analytics-consent.v1')).toBe('denied');
+  } finally { stop(); }
+});
+
+it('applies an opt-out from another tab immediately', async () => {
+  const analytics = await import('../src/lib/analytics');
+  const stop = analytics.startAnalytics();
+  try {
+    expect(events()).toHaveLength(1);
+    localStorage.setItem('eun.analytics-consent.v1', 'denied');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'eun.analytics-consent.v1', newValue: 'denied' }));
+    const count = events().length;
+    analytics.trackActivity('analysis_started', { source: 'sample' });
+    expect(analytics.getAnalyticsConsent()).toBe('denied');
+    expect(events()).toHaveLength(count);
+    expect((window as unknown as Record<string, unknown>)['ga-disable-G-TEST123456']).toBe(true);
+  } finally { stop(); }
+});
+
+it('sends sanitized pages and allowed event parameters', async () => {
   const analytics = await import('../src/lib/analytics');
   analytics.trackPage('/report/private-experiment?email=private@example.test');
   analytics.setAnalyticsUser('firebase-account-123');
-  analytics.setAnalyticsConsent('granted');
+  const stop = analytics.startAnalytics();
   analytics.trackActivity('analysis_completed', { source: 'files', sample_count: 2, duration_seconds: 3.4, filename: 'secret.fastq', email: 'secret@example.test', sequence: 'ACGT' } as never);
   expect(document.querySelectorAll('script[data-eun-analytics]')).toHaveLength(1);
   expect(events().find(event => event[1] === 'page_view')?.[2]).toMatchObject({ page_location: 'https://eun-v3.vercel.app/#/report', page_title: 'EUN · Results' });
   expect(events().find(event => event[1] === 'analysis_completed')?.[2]).toMatchObject({ source: 'files', sample_count: 2, duration_seconds: 3.4, user_id: 'firebase-account-123' });
   const payload = JSON.stringify(commands());
   for (const forbidden of ['private-experiment', 'private@example.test', 'secret.fastq', 'secret@example.test', 'ACGT']) expect(payload).not.toContain(forbidden);
+  stop();
 });
 
 it('stops events immediately on withdrawal and clears analytics cookies', async () => {
@@ -82,10 +115,12 @@ it('clears the signed-in ID before subsequent signed-out events', async () => {
 it('never enables analytics in local development or Vercel previews', async () => {
   vi.stubEnv('VITE_DEPLOY_ENV', 'preview');
   const analytics = await import('../src/lib/analytics');
+  const stop = analytics.startAnalytics();
   analytics.setAnalyticsConsent('granted');
   analytics.trackActivity('login', { method: 'password' });
   expect(analytics.analyticsAvailable).toBe(false);
   expect(commands()).toEqual([]);
+  stop();
 });
 
 it('discards unknown events and invalid values rather than accepting arbitrary text', async () => {
@@ -102,6 +137,12 @@ it('survives unavailable browser storage without blocking application actions', 
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
   const analytics = await import('../src/lib/analytics');
+  const stop = analytics.startAnalytics();
+  expect(document.querySelector('script[data-eun-analytics]')).not.toBeNull();
   expect(() => analytics.setAnalyticsConsent('denied')).not.toThrow();
   expect(analytics.getAnalyticsConsent()).toBe('denied');
+  const count = events().length;
+  analytics.trackActivity('login', { method: 'password' });
+  expect(events()).toHaveLength(count);
+  stop();
 });

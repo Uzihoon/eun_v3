@@ -1,5 +1,15 @@
 # Verification record
 
+## December 5, 2026: automatic analytics
+
+- Production analytics now starts automatically. The consent banner, floating privacy button/dialog, and analytics section in Settings have been removed. Result-storage settings remain available.
+- **52 automated tests passed; 1 auth-emulator test skipped** using Node 24 and `npm test`. Authentication was not changed and the emulator integration was not rerun for this update.
+- **10 analytics tests passed**, including automatic startup for a fresh visitor, preserving saved opt-outs, cross-tab opt-out changes, sanitized pages and event parameters, advertising restrictions before tag initialization, cookie cleanup, sign-out identity clearing, disabled preview tracking, and unavailable browser storage.
+- **Production TypeScript check and guarded Vite build passed** with `VERCEL_ENV=production npm run build:deploy`. These checks validate the generated app and tag commands, not receipt of this release's events in GA4.
+- The November launch results below are historical; their opt-in UI checks describe the previous release.
+
+## November 15, 2026: launch
+
 Checked November 15, 2026, using Node 24 and the original source checkouts beside `eun_v3`.
 
 ## Executed

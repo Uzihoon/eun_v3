@@ -38,7 +38,7 @@ Use **Download JSON** for a file backup, then **Import JSON** in Results history
 
 ## Free deployment, without AWS
 
-Use **Vercel Hobby** for static hosting, **Firebase Authentication Spark** for accounts, and **Google Analytics 4** for optional activity analytics. Use the supplied `vercel.app` hostname. Keep billing upgrades, SMS sign-in, paid compute, cloud file storage, and Vercel Analytics disabled. Free plans have quotas; Vercel Hobby is intended for personal or noncommercial projects.
+Use **Vercel Hobby** for static hosting, **Firebase Authentication Spark** for accounts, and **Google Analytics 4** for activity analytics. Production analytics starts automatically without a prompt or analytics controls in the app; previously saved opt-outs are respected. Use the supplied `vercel.app` hostname. Keep billing upgrades, SMS sign-in, paid compute, cloud file storage, and Vercel Analytics disabled. Free plans have quotas; Vercel Hobby is intended for personal or noncommercial projects.
 
 See [deployment instructions](docs/DEPLOYMENT.md) for the exact account setup, environment variables, build command, free limits and verification checklist. The production Firebase project is `eun-v3-uzihoon`. See the deployment guide for current setup and verification details.
 

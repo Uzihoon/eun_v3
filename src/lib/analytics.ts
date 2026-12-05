@@ -1,5 +1,5 @@
 /** Only predefined operational data may leave EUN through this module. */
-export type AnalyticsConsent = 'unknown' | 'granted' | 'denied';
+export type AnalyticsConsent = 'granted' | 'denied';
 type Source = 'sample' | 'files';
 interface ActivityEvents {
   login: { method: 'password' };
@@ -41,8 +41,9 @@ const allowed: Record<keyof ActivityEvents, Record<string, readonly string[] | '
   storage_preference_changed: { enabled: 'boolean' }, conversion_completed: { operation_count: 'number' },
 };
 function readConsent(): AnalyticsConsent {
-  try { const value = localStorage.getItem(consentKey); return value === 'granted' || value === 'denied' ? value : 'unknown'; }
-  catch { return 'unknown'; }
+  // Keep the existing storage key so a previously saved opt-out still applies.
+  try { return localStorage.getItem(consentKey) === 'denied' ? 'denied' : 'granted'; }
+  catch { return 'granted'; }
 }
 export const getAnalyticsConsent = () => consent;
 export const subscribeAnalyticsConsent = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
@@ -94,7 +95,7 @@ function applyConsent() {
   }
   listeners.forEach(listener => listener());
 }
-export function setAnalyticsConsent(value: Exclude<AnalyticsConsent, 'unknown'>) {
+export function setAnalyticsConsent(value: AnalyticsConsent) {
   consent = value;
   try { localStorage.setItem(consentKey, value); } catch { /* Retain the choice for this session. */ }
   applyConsent();
